@@ -150,7 +150,9 @@ const FleetListPage: React.FC = () => {
                     <td className="px-8 py-5">
                        <span className={cn(
                          "px-2 py-0.5 rounded text-[10px] uppercase font-black tracking-widest border",
-                         vehicle.ownership === 'owned' ? "border-emerald-200 text-emerald-600 bg-emerald-50" : "border-purple-200 text-purple-600 bg-purple-50"
+                         vehicle.ownership === 'owned' ? "border-emerald-200 text-emerald-600 bg-emerald-50" :
+                         vehicle.ownership === 'staff' ? "border-amber-200 text-amber-600 bg-amber-50" :
+                         "border-purple-200 text-purple-600 bg-purple-50"
                        )}>
                          {vehicle.ownership}
                        </span>

@@ -48,6 +48,7 @@ const buildGatePassSchema = (requireReason: boolean) => z.object({
   remarks: z.string().optional(),
   status: z.enum(['Open', 'Returned', 'Cancelled']),
   timeIn: z.string().optional(),
+  dateIn: z.string().optional(),
   meterIn: z.number().optional().or(z.literal(null)).or(z.literal('')).transform(v => (v === null || v === '') ? undefined : typeof v === 'string' ? parseFloat(v) : v),
   managerApproved: z.boolean().optional(),
   securityApproved: z.boolean().optional(),
@@ -546,7 +547,7 @@ const GatePassFormPage: React.FC = () => {
               <div className="h-px bg-gray-100 flex-1"></div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
               <div className="space-y-3">
                 <label className="text-[10px] font-black text-emerald-600 uppercase tracking-widest px-1">Yard Out Time</label>
                 <input
@@ -554,6 +555,15 @@ const GatePassFormPage: React.FC = () => {
                   {...register('timeOut')}
                   placeholder="HH:MM AM/PM"
                   className="w-full px-6 py-4 bg-emerald-50 border border-emerald-100 rounded-2xl focus:ring-1 focus:ring-emerald-500/50 outline-none transition-all font-bold text-gray-900 text-sm shadow-sm"
+                />
+              </div>
+              <div className="space-y-3">
+                <label className="text-[10px] font-black text-rose-600 uppercase tracking-widest px-1">Yard In Date</label>
+                <input
+                  type="date"
+                  {...register('dateIn')}
+                  disabled={watch('status') !== 'Returned'}
+                  className="w-full px-6 py-4 bg-rose-50 border border-rose-100 rounded-2xl focus:ring-1 focus:ring-rose-500/50 outline-none transition-all font-bold text-gray-900 text-sm disabled:opacity-30 shadow-sm [color-scheme:light]"
                 />
               </div>
               <div className="space-y-3">

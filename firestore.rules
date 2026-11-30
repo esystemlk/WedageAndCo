@@ -127,6 +127,12 @@ service cloud.firestore {
       allow update: if isAdmin();
     }
 
+    // SEQUENTIAL NUMBER COUNTERS (e.g. purchase_orders_2026)
+    match /counters/{counterId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || hasRole('accounts') || hasRole('operations');
+    }
+
     // DAILY UPDATES
     match /daily_updates/{updateId} {
       allow read: if isSignedIn();

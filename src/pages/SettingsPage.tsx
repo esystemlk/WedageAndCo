@@ -42,6 +42,7 @@ const NOTIF_CATEGORIES: { key: keyof NotificationPrefs; label: string; desc: str
   { key: 'maintenance', label: 'Maintenance',      desc: 'Service & maintenance reminders' },
   { key: 'stock',       label: 'Inventory',        desc: 'Low-stock and out-of-stock alerts' },
   { key: 'booking',     label: 'Bookings',         desc: 'Vehicle booking alerts' },
+  { key: 'calendar',    label: 'Calendar Events',  desc: 'Upcoming calendar event reminders' },
 ];
 
 const SettingsPage: React.FC = () => {

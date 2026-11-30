@@ -136,8 +136,10 @@ const PurchaseOrderFormPage: React.FC = () => {
                taxAmount: po.taxAmount,
                notes: po.notes,
                status: po.status,
-               managerApproved: (po as any).managerApproved,
-               managerApprovedBy: (po as any).managerApprovedBy,
+               // Editing an already-issued PO requires a fresh manager approval
+               // before the edit itself can be saved — don't carry over the old one.
+               managerApproved: false,
+               managerApprovedBy: '',
             });
          }
       })();
@@ -151,6 +153,10 @@ const PurchaseOrderFormPage: React.FC = () => {
    };
 
    const onSubmit = async (data: POFormData) => {
+      if (isEdit && !data.managerApproved) {
+         toast.error('Manager approval required', 'Approve this edit before saving the changes.');
+         return;
+      }
       try {
          setLoading(true);
          const supplier = suppliers.find(s => s.id === data.supplierId);
@@ -330,7 +336,9 @@ const PurchaseOrderFormPage: React.FC = () => {
                         <div className="flex items-center justify-between">
                            <div>
                               <label className="text-[10px] font-black text-emerald-700 uppercase tracking-wider">Manager Approval</label>
-                              <p className="text-[9px] text-emerald-600/70 font-bold uppercase mt-0.5 tracking-widest">Required before issuing PO</p>
+                              <p className="text-[9px] text-emerald-600/70 font-bold uppercase mt-0.5 tracking-widest">
+                                 {isEdit ? 'Required before saving this edit' : 'Required before issuing PO'}
+                              </p>
                            </div>
                            <button
                               type="button"
@@ -486,7 +494,7 @@ const PurchaseOrderFormPage: React.FC = () => {
 
                   <button
                      type="submit"
-                     disabled={loading}
+                     disabled={loading || (isEdit && !managerApproved)}
                      className="bg-indigo-600 text-white px-12 py-5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 flex items-center gap-3 disabled:opacity-50 active:scale-95"
                   >
                      {loading ? <LoadingSpinner /> : (

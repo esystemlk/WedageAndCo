@@ -18,10 +18,11 @@ export interface NotificationPrefs {
   maintenance: boolean;  // service & maintenance reminders
   stock: boolean;        // inventory / low-stock alerts
   booking: boolean;      // vehicle booking alerts
+  calendar: boolean;     // upcoming calendar event alerts
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
-  document: true, maintenance: true, stock: true, booking: true,
+  document: true, maintenance: true, stock: true, booking: true, calendar: true,
 };
 
 export interface UserProfile {

@@ -44,7 +44,7 @@ const QuickAddModal: React.FC<QuickAddModalProps> = ({ type, onCreated, onClose 
   React.useEffect(() => {
     getCustomFuelTypes().then(setCustomFuelTypes);
   }, []);
-  const [ownership, setOwnership] = useState<'owned' | 'rented'>('owned');
+  const [ownership, setOwnership] = useState<'owned' | 'rented' | 'staff'>('owned');
 
   // Supplier fields
   const [supplierName, setSupplierName] = useState('');
@@ -202,6 +202,7 @@ const QuickAddModal: React.FC<QuickAddModalProps> = ({ type, onCreated, onClose 
                 <select value={ownership} onChange={e => setOwnership(e.target.value as any)} className={fieldCls}>
                   <option value="owned">Company Owned</option>
                   <option value="rented">Rented / Contracted</option>
+                  <option value="staff">Staff Owned</option>
                 </select>
               </div>
             </>

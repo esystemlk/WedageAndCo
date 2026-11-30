@@ -158,6 +158,7 @@ const InventoryPage: React.FC = () => {
   const [fuelLoading, setFuelLoading] = useState(false);
   const [fuelLoaded, setFuelLoaded] = useState(false);
   const [fuelSearch, setFuelSearch] = useState('');
+  const [fuelSourceFilter, setFuelSourceFilter] = useState<'all' | 'yard' | 'outside'>('all');
 
   // Oil state
   const [oilTx, setOilTx] = useState<OilTransaction[]>([]);
@@ -259,13 +260,15 @@ const InventoryPage: React.FC = () => {
     return tabMatch && searchMatch && statusMatch && locationMatch;
   });
 
-  const filteredFuel = fuelTx.filter(t =>
-    !fuelSearch
-    || t.vehicleNo.toLowerCase().includes(fuelSearch.toLowerCase())
-    || t.driverName.toLowerCase().includes(fuelSearch.toLowerCase())
-    || t.fuelType.toLowerCase().includes(fuelSearch.toLowerCase())
-    || t.issuingOfficer.toLowerCase().includes(fuelSearch.toLowerCase())
-  );
+  const filteredFuel = fuelTx.filter(t => {
+    const sourceMatch = fuelSourceFilter === 'all' || (t.fuelSource || 'yard') === fuelSourceFilter;
+    const searchMatch = !fuelSearch
+      || t.vehicleNo.toLowerCase().includes(fuelSearch.toLowerCase())
+      || t.driverName.toLowerCase().includes(fuelSearch.toLowerCase())
+      || t.fuelType.toLowerCase().includes(fuelSearch.toLowerCase())
+      || t.issuingOfficer.toLowerCase().includes(fuelSearch.toLowerCase());
+    return sourceMatch && searchMatch;
+  });
 
   const filteredOil = oilTx.filter(t =>
     !oilSearch
@@ -882,14 +885,29 @@ const InventoryPage: React.FC = () => {
 
             {/* Fuel table */}
             <div className="bg-white border border-gray-100 rounded-[2rem] shadow-xl shadow-gray-100/50 overflow-hidden">
-              <div className="p-6 border-b border-gray-100">
-                <div className="relative">
+              <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
                     type="text" value={fuelSearch} onChange={e => setFuelSearch(e.target.value)}
                     placeholder="Search by vehicle, driver, fuel type..."
                     className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-1 focus:ring-amber-500/50 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400"
                   />
+                </div>
+                <div className="flex gap-2">
+                  {(['all', 'yard', 'outside'] as const).map(f => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFuelSourceFilter(f)}
+                      className={cn(
+                        "px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all whitespace-nowrap",
+                        fuelSourceFilter === f ? "bg-amber-600 border-amber-500 text-white" : "bg-gray-50 border-gray-200 text-gray-400"
+                      )}
+                    >
+                      {f === 'all' ? 'All' : f === 'yard' ? 'Yard Pump' : 'Outside Purchase'}
+                    </button>
+                  ))}
                 </div>
               </div>
 

@@ -11,7 +11,8 @@ import {
   Truck,
   FileText,
   Info,
-  Hash
+  Hash,
+  CheckCircle
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -47,6 +48,8 @@ const grnSchema = z.object({
     unitPrice: z.number().min(0, 'Min 0').optional(),
   })).min(1, 'At least one item is required'),
   remarks: z.string().optional(),
+  managerApproved: z.boolean().optional().default(false),
+  managerApprovedBy: z.string().optional(),
 });
 
 type GRNFormData = z.infer<typeof grnSchema>;
@@ -63,7 +66,7 @@ const GRNFormPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm<GRNFormData>({
-    resolver: zodResolver(grnSchema),
+    resolver: zodResolver(grnSchema) as any,
     defaultValues: {
       date: todayStr(),
       voucherDate: todayStr(),
@@ -108,6 +111,10 @@ const GRNFormPage: React.FC = () => {
             unitPrice: i.unitPrice,
           })),
           remarks: grn.remarks,
+          // Editing an already-registered GRN requires a fresh manager approval
+          // before the edit itself can be saved — don't carry over the old one.
+          managerApproved: false,
+          managerApprovedBy: '',
         });
       }
     })();
@@ -130,6 +137,10 @@ const GRNFormPage: React.FC = () => {
   };
 
   const onSubmit = async (data: GRNFormData) => {
+    if (isEdit && !data.managerApproved) {
+      alert('Manager approval is required before saving changes to this GRN.');
+      return;
+    }
     try {
       setLoading(true);
       const supplier = suppliers.find(s => s.id === data.supplierId);
@@ -157,6 +168,8 @@ const GRNFormPage: React.FC = () => {
           remarks: data.remarks,
           items,
           supplierName: supplier?.name || 'Unknown',
+          managerApproved: data.managerApproved,
+          managerApprovedBy: data.managerApprovedBy,
         } as any, user?.email || 'System');
       } else {
         await createGRN({
@@ -436,6 +449,40 @@ const GRNFormPage: React.FC = () => {
               <textarea {...register('remarks')} rows={4} className="w-full bg-gray-50 border border-gray-100 p-8 rounded-[2.5rem] text-gray-900 font-bold outline-none resize-none text-xs shadow-sm shadow-inner placeholder:text-gray-400" placeholder="Note down shortages, breakage reasons, or logistics deviations..." />
            </div>
 
+           {/* Manager Approval — required to save an edit */}
+           {isEdit && (
+             <div className="space-y-4 p-5 bg-emerald-50/30 border border-emerald-100 rounded-2xl">
+                <div className="flex items-center justify-between">
+                   <div>
+                      <label className="text-[10px] font-black text-emerald-700 uppercase tracking-wider">Manager Approval</label>
+                      <p className="text-[9px] text-emerald-600/70 font-bold uppercase mt-0.5 tracking-widest">Required before saving this edit</p>
+                   </div>
+                   <button
+                      type="button"
+                      onClick={() => setValue('managerApproved', !watch('managerApproved'))}
+                      className={cn(
+                         "flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all border",
+                         watch('managerApproved') ? "bg-emerald-600 border-emerald-500 text-white" : "bg-white border-emerald-200 text-emerald-600"
+                      )}
+                   >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      {watch('managerApproved') ? 'Approved' : 'Pending'}
+                   </button>
+                </div>
+                {watch('managerApproved') && (
+                   <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
+                      <label className="text-[9px] font-black text-emerald-600 uppercase tracking-widest px-0.5">Approved by Manager Name</label>
+                      <input
+                         type="text"
+                         {...register('managerApprovedBy')}
+                         placeholder="Manager Name"
+                         className="w-full px-4 py-3 text-xs bg-white border border-emerald-100 rounded-xl outline-none font-bold text-gray-900"
+                      />
+                   </motion.div>
+                )}
+             </div>
+           )}
+
            <div className="pt-8 border-t border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-3">
                  <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center border border-emerald-100 shadow-sm">
@@ -449,7 +496,7 @@ const GRNFormPage: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || (isEdit && !watch('managerApproved'))}
                 className="bg-emerald-600 text-white px-12 py-5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-100 flex items-center gap-3 disabled:opacity-50 active:scale-95"
               >
                 {loading ? <LoadingSpinner /> : (

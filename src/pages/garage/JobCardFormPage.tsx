@@ -39,6 +39,15 @@ const outsideItemSchema = z.object({
   vatPercent: z.number().min(0).optional(),
 });
 
+const laborChargeSchema = z.object({
+  description: z.string().optional(),
+  quantity: z.number().min(0).optional(),
+  unit: z.string().optional(),
+  unitCost: z.number().min(0).optional(),
+  discountPercent: z.number().min(0).max(100).optional(),
+  vatPercent: z.number().min(0).optional(),
+});
+
 const jobCardSchema = z.object({
   workOrderNo: z.string().min(1),
   date: z.string().min(1, 'Date required'),
@@ -52,6 +61,7 @@ const jobCardSchema = z.object({
   problemDescription: z.array(z.object({ text: z.string() })),
   itemsFromStock: z.array(stockItemSchema),
   itemsFromOutside: z.array(outsideItemSchema),
+  laborCharges: z.array(laborChargeSchema),
   solutionDescription: z.array(z.object({ text: z.string() })),
   notes: z.string().optional(),
   completeDate: z.string().optional(),
@@ -111,6 +121,7 @@ const JobCardFormPage: React.FC = () => {
       problemDescription: [{ text: '' }],
       itemsFromStock: [],
       itemsFromOutside: [],
+      laborCharges: [],
       solutionDescription: [{ text: '' }],
       preparedBy: user?.email || '',
     }
@@ -119,6 +130,7 @@ const JobCardFormPage: React.FC = () => {
   const problems = useFieldArray({ control, name: 'problemDescription' });
   const stockItems = useFieldArray({ control, name: 'itemsFromStock' });
   const outsideItems = useFieldArray({ control, name: 'itemsFromOutside' });
+  const laborCharges = useFieldArray({ control, name: 'laborCharges' });
   const solutions = useFieldArray({ control, name: 'solutionDescription' });
 
   const selectedVehicleId = watch('vehicleId');
@@ -166,6 +178,7 @@ const JobCardFormPage: React.FC = () => {
         solutionDescription: data.solutionDescription.filter(s => s.text.trim()),
         itemsFromStock: data.itemsFromStock.filter(i => (i.itemName || '').trim() || i.stockItemId),
         itemsFromOutside: data.itemsFromOutside.filter(i => (i.description || '').trim()),
+        laborCharges: data.laborCharges.filter(i => (i.description || '').trim()),
       } as any;
       if (id) {
         await updateJobCard(id, payload, user?.email || 'System');
@@ -195,6 +208,8 @@ const JobCardFormPage: React.FC = () => {
   };
 
   const outsideTotalCost = watch('itemsFromOutside')?.reduce((sum, item) => sum + lineNet(item), 0) || 0;
+  const laborTotalCost = watch('laborCharges')?.reduce((sum, item) => sum + lineNet(item), 0) || 0;
+  const grandTotalCost = stockTotalCost + outsideTotalCost + laborTotalCost;
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -573,6 +588,108 @@ const JobCardFormPage: React.FC = () => {
             className="flex items-center gap-2 text-[10px] font-black text-amber-500 uppercase tracking-widest hover:text-amber-600 transition-colors">
             <Plus className="w-3.5 h-3.5" /> Add Outside Item
           </button>
+        </motion.div>
+
+        {/* ─── Labor Charges ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.12 }}
+          className="bg-white rounded-[2rem] border border-gray-200 shadow-sm p-8"
+        >
+          <SectionHeader icon={Wrench} title="Labor Charges" color="rose" count={laborCharges.fields.length} />
+          {laborCharges.fields.length > 0 && (
+            <div className="mb-3">
+              <div className="grid grid-cols-12 gap-2 text-[9px] font-black text-gray-400 uppercase tracking-widest px-1 mb-2">
+                <span className="col-span-3">Description</span>
+                <span className="col-span-1">Qty</span>
+                <span className="col-span-1">Unit</span>
+                <span className="col-span-2">Unit Cost</span>
+                <span className="col-span-1">Disc %</span>
+                <span className="col-span-1">VAT %</span>
+                <span className="col-span-2 text-right">Line Total</span>
+                <span className="col-span-1"></span>
+              </div>
+              <div className="space-y-2">
+                {laborCharges.fields.map((field, idx) => {
+                  const row = watch(`laborCharges.${idx}`);
+                  return (
+                  <div key={field.id} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      {...register(`laborCharges.${idx}.description`)}
+                      placeholder="e.g. Engine overhaul labor"
+                      className="col-span-3 px-3 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-sm font-medium text-gray-900 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <input
+                      {...register(`laborCharges.${idx}.quantity`, { valueAsNumber: true })}
+                      type="number"
+                      step="0.01"
+                      placeholder="0"
+                      className="col-span-1 px-2 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <input
+                      {...register(`laborCharges.${idx}.unit`)}
+                      placeholder="hr"
+                      className="col-span-1 px-2 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-xs font-bold text-gray-700 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <input
+                      {...register(`laborCharges.${idx}.unitCost`, { valueAsNumber: true })}
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      className="col-span-2 px-3 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <input
+                      {...register(`laborCharges.${idx}.discountPercent`, { valueAsNumber: true })}
+                      type="number"
+                      step="0.01"
+                      placeholder="0"
+                      className="col-span-1 px-2 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <input
+                      {...register(`laborCharges.${idx}.vatPercent`, { valueAsNumber: true })}
+                      type="number"
+                      step="0.01"
+                      placeholder="0"
+                      className="col-span-1 px-2 py-2.5 bg-rose-50 border border-rose-100 rounded-xl text-sm font-bold text-gray-900 focus:outline-none focus:border-rose-300 placeholder:text-gray-400"
+                    />
+                    <span className="col-span-2 text-right text-sm font-black text-gray-800 pr-1">
+                      {lineNet(row || {}).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                    <button type="button" onClick={() => laborCharges.remove(idx)}
+                      className="col-span-1 p-1.5 text-gray-300 hover:text-red-400 transition-colors rounded-lg hover:bg-red-50 flex items-center justify-center">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  );
+                })}
+              </div>
+              {laborTotalCost > 0 && (
+                <div className="mt-4 flex justify-end">
+                  <div className="bg-rose-50 border border-rose-100 rounded-2xl px-5 py-3 text-right">
+                    <p className="text-[9px] font-black text-rose-600 uppercase tracking-widest">Total Labor Cost (incl. VAT − disc.)</p>
+                    <p className="text-lg font-black text-gray-900 mt-0.5">
+                      LKR {laborTotalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <button type="button" onClick={() => laborCharges.append({ description: '', quantity: 1, unit: 'hr', unitCost: 0, discountPercent: 0, vatPercent: 0 })}
+            className="flex items-center gap-2 text-[10px] font-black text-rose-500 uppercase tracking-widest hover:text-rose-600 transition-colors">
+            <Plus className="w-3.5 h-3.5" /> Add Labor Charge
+          </button>
+          {grandTotalCost > 0 && (
+            <div className="mt-6 pt-6 border-t border-gray-100 flex justify-end">
+              <div className="bg-gray-900 rounded-2xl px-6 py-4 text-right">
+                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Grand Total (Parts + Outside + Labor)</p>
+                <p className="text-xl font-black text-white mt-0.5">
+                  LKR {grandTotalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            </div>
+          )}
         </motion.div>
 
         {/* ─── Solution Description ─── */}

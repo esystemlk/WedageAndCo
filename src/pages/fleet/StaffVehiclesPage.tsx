@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { User, Truck, Package, Fuel, ShieldCheck, DollarSign, Search } from 'lucide-react';
+import { User, Truck, Package, Fuel, ShieldCheck, DollarSign, Wrench, Search } from 'lucide-react';
 import { getVehicles, Vehicle } from '../../services/fleetService';
 import { getStaffMembers, StaffMember } from '../../services/staffService';
 import { getItemIssues, ItemIssue } from '../../services/itemIssueService';
 import { getFuelTransactions, FuelTransaction } from '../../services/fuelStockService';
 import { getGatePasses, GatePass } from '../../services/gatePassService';
 import { getSecurityBillChecks, SecurityBillCheck } from '../../services/securityBillService';
+import { getJobCards, JobCard } from '../../services/jobCardService';
 import PageHeader from '../../components/shared/PageHeader';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { cn } from '../../lib/utils';
@@ -15,13 +16,15 @@ type TimelineEntry =
   | { kind: 'item-issue'; date: string; data: ItemIssue }
   | { kind: 'fuel'; date: string; data: FuelTransaction }
   | { kind: 'gate-pass'; date: string; data: GatePass }
-  | { kind: 'security-bill'; date: string; data: SecurityBillCheck };
+  | { kind: 'security-bill'; date: string; data: SecurityBillCheck }
+  | { kind: 'job-card'; date: string; data: JobCard };
 
 const KIND_CFG: Record<TimelineEntry['kind'], { label: string; icon: React.FC<any>; color: string; bg: string }> = {
   'item-issue':     { label: 'Item Issue',    icon: Package,     color: 'text-indigo-600',  bg: 'bg-indigo-50 border-indigo-100' },
   'fuel':           { label: 'Fuel',          icon: Fuel,        color: 'text-amber-600',   bg: 'bg-amber-50 border-amber-100' },
   'gate-pass':      { label: 'Gate Pass',     icon: ShieldCheck, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
   'security-bill':  { label: 'Goods Inward',  icon: DollarSign,  color: 'text-purple-600',  bg: 'bg-purple-50 border-purple-100' },
+  'job-card':       { label: 'Job Card',      icon: Wrench,      color: 'text-rose-600',    bg: 'bg-rose-50 border-rose-100' },
 };
 
 const StaffVehiclesPage: React.FC = () => {
@@ -31,6 +34,7 @@ const StaffVehiclesPage: React.FC = () => {
   const [fuelTx, setFuelTx] = useState<FuelTransaction[]>([]);
   const [gatePasses, setGatePasses] = useState<GatePass[]>([]);
   const [billChecks, setBillChecks] = useState<SecurityBillCheck[]>([]);
+  const [jobCards, setJobCards] = useState<JobCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
@@ -38,13 +42,14 @@ const StaffVehiclesPage: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        const [v, s, ii, ft, gp, sb] = await Promise.all([
+        const [v, s, ii, ft, gp, sb, jc] = await Promise.all([
           getVehicles(),
           getStaffMembers(),
           getItemIssues(),
           getFuelTransactions(),
           getGatePasses(),
           getSecurityBillChecks(),
+          getJobCards(),
         ]);
         setVehicles(v || []);
         setStaff(s || []);
@@ -52,6 +57,7 @@ const StaffVehiclesPage: React.FC = () => {
         setFuelTx(ft || []);
         setGatePasses(gp || []);
         setBillChecks(sb || []);
+        setJobCards(jc || []);
       } catch (err) {
         console.error(err);
       } finally {
@@ -87,9 +93,10 @@ const StaffVehiclesPage: React.FC = () => {
       ...fuelTx.filter(f => f.vehicleNo === plate).map(f => ({ kind: 'fuel' as const, date: f.date, data: f })),
       ...gatePasses.filter(g => g.vehicleNo === plate).map(g => ({ kind: 'gate-pass' as const, date: g.date, data: g })),
       ...billChecks.filter(b => b.vehicleNo === plate).map(b => ({ kind: 'security-bill' as const, date: b.date, data: b })),
+      ...jobCards.filter(j => j.vehicleNo === plate).map(j => ({ kind: 'job-card' as const, date: j.date, data: j })),
     ];
     return entries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [selectedVehicle, itemIssues, fuelTx, gatePasses, billChecks]);
+  }, [selectedVehicle, itemIssues, fuelTx, gatePasses, billChecks, jobCards]);
 
   if (loading) return <LoadingSpinner />;
 
@@ -163,7 +170,7 @@ const StaffVehiclesPage: React.FC = () => {
               </div>
               <div className="max-h-[520px] overflow-y-auto divide-y divide-gray-50">
                 {timeline.length === 0 ? (
-                  <div className="p-16 text-center text-gray-400 text-xs font-bold uppercase tracking-widest">No inventory, fuel or security records yet</div>
+                  <div className="p-16 text-center text-gray-400 text-xs font-bold uppercase tracking-widest">No inventory, fuel, garage or security records yet</div>
                 ) : timeline.map((entry, i) => {
                   const cfg = KIND_CFG[entry.kind];
                   const Icon = cfg.icon;
@@ -178,9 +185,12 @@ const StaffVehiclesPage: React.FC = () => {
                   } else if (entry.kind === 'gate-pass') {
                     title = `Gate Pass ${entry.data.gatePassNo}`;
                     subtitle = entry.data.reason || '';
-                  } else {
+                  } else if (entry.kind === 'security-bill') {
                     title = `${entry.data.supplierName} — Invoice ${entry.data.invoiceNo}`;
                     subtitle = entry.data.description;
+                  } else {
+                    title = `Job Card ${entry.data.workOrderNo}`;
+                    subtitle = `${entry.data.problemDescription?.[0]?.text || ''} (${entry.data.status})`;
                   }
                   return (
                     <div key={`${entry.kind}-${i}`} className="p-5 flex items-start gap-3">

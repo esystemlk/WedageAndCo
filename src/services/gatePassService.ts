@@ -28,6 +28,9 @@ export interface GatePass {
   passengers?: string;
   timeOut: string;
   timeIn?: string;
+  /** Date the vehicle actually returned — separate from `date` since a vehicle
+   *  that leaves one day may not return until a later day. */
+  dateIn?: string;
   meterOut?: number;
   meterIn?: number;
   totalKm?: number;

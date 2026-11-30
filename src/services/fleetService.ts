@@ -67,7 +67,7 @@ export interface Vehicle {
   status: 'active' | 'maintenance' | 'unavailable';
   statusChangeReason?: string;
   statusConfirmedBy?: string; // Operations Manager
-  ownership: 'owned' | 'rented';
+  ownership: 'owned' | 'rented' | 'staff';
   /** Staff member this vehicle is permanently assigned to (e.g. a personal/company car for an employee). */
   assignedStaffId?: string;
 

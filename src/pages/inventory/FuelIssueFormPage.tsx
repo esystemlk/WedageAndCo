@@ -16,7 +16,8 @@ import {
   createFuelTransaction, updateFuelTransaction,
   getFuelTransaction, getFuelTransactions
 } from '../../services/fuelStockService';
-import { getInventoryItems, InventoryItem } from '../../services/inventoryService';
+import { getInventoryItems, InventoryItem, adjustInventoryStock } from '../../services/inventoryService';
+import { useSuppliers } from '../../hooks/useSuppliers';
 import { FUEL_TYPE_VALUES, FUEL_TYPE_SHORT, FUEL_TYPE_COLOR, FUEL_PILL_IDLE } from '../../config/fuelTypes';
 import { getCustomFuelTypes, addCustomFuelType, CustomFuelType } from '../../services/configService';
 import { getVehicles } from '../../services/fleetService';
@@ -54,9 +55,12 @@ const schema = z.object({
   quantityIssuedL: z.number({ error: 'Quantity is required' }).min(0.1, 'Must be > 0'),
 
   // Outside purchase
+  supplierId:     z.string().optional(),
   supplierName:   z.string().optional(),
   billPhotoUrl:   z.string().optional(),
   fuelCostPerL:   numOpt,
+  addToYardStock: z.boolean().default(false),
+  outsideStockItemId: z.string().optional(),
 
   notes: z.string().optional(),
 })
@@ -82,7 +86,12 @@ const schema = z.object({
   if (d.fuelSource !== 'yard') return true;
   const tank = d.tankMeterReadingBefore ?? 0;
   return d.quantityIssuedL <= tank;
-}, { message: 'Cannot issue more than current tank level', path: ['quantityIssuedL'] });
+}, { message: 'Cannot issue more than current tank level', path: ['quantityIssuedL'] })
+.refine(d => {
+  // Outside purchase routed into yard stock needs a target stock item
+  if (!d.addToYardStock) return true;
+  return !!d.outsideStockItemId;
+}, { message: 'Select which yard fuel stock item to add this purchase to', path: ['outsideStockItemId'] });
 
 type FormData = z.infer<typeof schema>;
 
@@ -105,9 +114,11 @@ const FuelIssueFormPage: React.FC = () => {
   const [staff, setStaff] = useState<any[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [quickAdd, setQuickAdd] = useState<{ type: QuickAddType; onCreated: (id: string, label: string) => void } | null>(null);
+  const { suppliers, refresh: refreshSuppliers } = useSuppliers();
 
   // Auto-filled previous reading info
   const [prevMeterAutoFilled, setPrevMeterAutoFilled] = useState<{ reading: number; date: string } | null>(null);
+  const [prevFillLiters, setPrevFillLiters] = useState<number | null>(null);
   const [loadingPrevMeter, setLoadingPrevMeter] = useState(false);
 
   // Custom fuel types
@@ -147,7 +158,9 @@ const FuelIssueFormPage: React.FC = () => {
 
   const tankBalanceAfter = Math.max(0, tankBefore - issued);
   const kmDriven  = meterWorking ? Math.max(0, (currMeter || 0) - (prevMeter || 0)) : 0;
-  const litresPerKm = kmDriven > 0 ? (issued / kmDriven).toFixed(3) : null;
+  // Avg km/L uses the PREVIOUS fill's issued litres (the fuel that was actually
+  // consumed to cover this distance), not the litres being issued right now.
+  const litresPerKm = kmDriven > 0 && prevFillLiters ? (prevFillLiters / kmDriven).toFixed(3) : null;
   const balancePct  = tankBefore > 0 ? (tankBalanceAfter / tankBefore) * 100 : 0;
   const totalCost   = fuelCostPerL > 0 ? (fuelCostPerL * issued).toFixed(2) : null;
 
@@ -183,6 +196,10 @@ const FuelIssueFormPage: React.FC = () => {
           Object.keys(tx).forEach(k => {
             if (k !== 'id' && k !== 'createdAt') setValue(k as any, (tx as any)[k]);
           });
+          if (tx.vehicleNo) {
+            const lastFill = await findPrevFill(tx.vehicleNo, id);
+            setPrevFillLiters(lastFill?.quantityIssuedL || null);
+          }
         }
         setFetching(false);
       }
@@ -190,25 +207,33 @@ const FuelIssueFormPage: React.FC = () => {
     load();
   }, [id, setValue]);
 
+  // Finds the most recent fuel transaction for a vehicle (excluding this record itself,
+  // when editing) and returns its meter reading + issued litres — used both to
+  // auto-fill the previous meter on create, and to re-derive the Avg km/L divisor on edit.
+  const findPrevFill = async (vehicleNo: string, excludeId?: string) => {
+    const allTx = await getFuelTransactions();
+    return allTx
+      .filter(t => t.vehicleNo === vehicleNo && t.id !== excludeId && (t.vehicleCurrentMeterReading ?? 0) > 0)
+      .sort((a, b) => {
+        const dc = b.date.localeCompare(a.date);
+        return dc !== 0 ? dc : (b.time || '').localeCompare(a.time || '');
+      })[0];
+  };
+
   // ── Auto-fill previous meter reading when vehicle selected ───────────────
   const handleVehicleChange = async (vehicleNo: string, fieldOnChange: (v: string) => void) => {
     fieldOnChange(vehicleNo);
     if (id || !vehicleNo) return; // don't overwrite when editing
     setLoadingPrevMeter(true);
     try {
-      const allTx = await getFuelTransactions();
-      const vehicleTx = allTx
-        .filter(t => t.vehicleNo === vehicleNo && (t.vehicleCurrentMeterReading ?? 0) > 0)
-        .sort((a, b) => {
-          const dc = b.date.localeCompare(a.date);
-          return dc !== 0 ? dc : (b.time || '').localeCompare(a.time || '');
-        });
-      if (vehicleTx.length > 0) {
-        const lastReading = vehicleTx[0].vehicleCurrentMeterReading;
-        setValue('vehiclePrevMeterReading', lastReading);
-        setPrevMeterAutoFilled({ reading: lastReading, date: vehicleTx[0].date });
+      const lastFill = await findPrevFill(vehicleNo);
+      if (lastFill) {
+        setValue('vehiclePrevMeterReading', lastFill.vehicleCurrentMeterReading);
+        setPrevMeterAutoFilled({ reading: lastFill.vehicleCurrentMeterReading, date: lastFill.date });
+        setPrevFillLiters(lastFill.quantityIssuedL || null);
       } else {
         setPrevMeterAutoFilled(null);
+        setPrevFillLiters(null);
       }
     } catch (e) {
       console.error('Could not fetch last meter reading', e);
@@ -250,6 +275,7 @@ const FuelIssueFormPage: React.FC = () => {
     setLoading(true);
     try {
       const isGarage = data.issueTarget === 'garage';
+      const matchedSupplier = suppliers.find(s => s.id === data.supplierId);
       const payload = {
         ...data,
         vehicleNo: isGarage ? 'GARAGE' : (data.vehicleNo || ''),
@@ -264,11 +290,18 @@ const FuelIssueFormPage: React.FC = () => {
         quantityIssuedUnits: fuelSource === 'yard' ? quantityIssuedUnits : undefined,
         unitType: selectedFuelItem?.unitType || undefined,
         litresPerUnit: selectedFuelItem ? fuelLpu : undefined,
+        supplierName: fuelSource === 'outside' ? (matchedSupplier?.name || data.supplierName || '') : undefined,
       };
       if (id) {
         await updateFuelTransaction(id, payload as any);
       } else {
         await createFuelTransaction(payload as any, user?.email || 'system');
+      }
+      // Route an outside purchase into yard stock, when the officer opted to top it up.
+      if (fuelSource === 'outside' && data.addToYardStock && data.outsideStockItemId) {
+        const targetItem = fuelItems.find(i => i.id === data.outsideStockItemId);
+        const targetLpu = litresPerUnit(targetItem?.unitType);
+        await adjustInventoryStock(data.outsideStockItemId, data.quantityIssuedL / targetLpu, user?.email || 'system', data.date);
       }
       navigate('/inventory');
     } catch (err: any) {
@@ -508,13 +541,21 @@ const FuelIssueFormPage: React.FC = () => {
                   {/* Supplier / Petrol Station */}
                   <div className="space-y-2">
                     <label className={cn(labelCls, "text-blue-700")}>Fuel Station / Supplier</label>
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-400" />
-                      <input {...register('supplierName')}
-                        placeholder="e.g. CPC Station, Colombo 03"
-                        className="w-full pl-10 pr-4 py-3 bg-white border border-blue-200 rounded-xl focus:ring-1 focus:ring-blue-500/50 outline-none font-bold text-gray-900 text-sm placeholder:text-gray-400"
-                      />
-                    </div>
+                    <Controller
+                      control={control}
+                      name="supplierId"
+                      render={({ field }) => (
+                        <SearchableSelect
+                          options={suppliers.map(s => ({ value: s.id!, label: s.name, subLabel: s.supplyCategories?.join(', ') || undefined }))}
+                          value={field.value || ''}
+                          onChange={field.onChange}
+                          placeholder="Select Supplier"
+                          icon={<MapPin className="w-4 h-4 text-blue-400" />}
+                          onAddNew={() => setQuickAdd({ type: 'supplier', onCreated: (id) => { field.onChange(id); refreshSuppliers(); } })}
+                          addNewLabel="Add New Supplier"
+                        />
+                      )}
+                    />
                   </div>
 
                   {/* Cost per Litre */}
@@ -548,6 +589,34 @@ const FuelIssueFormPage: React.FC = () => {
                       currentUrl={watch('billPhotoUrl')}
                     />
                   </div>
+                </div>
+
+                {/* Route this purchase into yard stock (when yard stock is running low) */}
+                <div className="pt-2 border-t border-blue-100 space-y-3">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={watch('addToYardStock')}
+                      onChange={e => setValue('addToYardStock', e.target.checked)}
+                      className="w-4 h-4 accent-blue-600"
+                    />
+                    <span className={cn(labelCls, "text-blue-700")}>Add this quantity into yard fuel stock</span>
+                  </label>
+                  {watch('addToYardStock') && (
+                    <Controller
+                      control={control}
+                      name="outsideStockItemId"
+                      render={({ field }) => (
+                        <SearchableSelect
+                          options={fuelItems.map(i => ({ value: i.id!, label: i.name, subLabel: `${i.currentStock} ${i.unitType} in stock` }))}
+                          value={field.value || ''}
+                          onChange={field.onChange}
+                          placeholder="Select yard fuel stock item to top up"
+                          icon={<Fuel className="w-4 h-4 text-blue-600" />}
+                        />
+                      )}
+                    />
+                  )}
                 </div>
               </motion.div>
             )}
@@ -871,7 +940,7 @@ const FuelIssueFormPage: React.FC = () => {
                   <label className={cn(labelCls, "text-amber-700")}>Tank Level Before Issue (L)</label>
                   <div className="relative">
                     <Droplets className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-amber-500" />
-                    <input type="number" step="0.1"
+                    <input type="number" step="0.001"
                       {...register('tankMeterReadingBefore', { valueAsNumber: true })}
                       placeholder="Current tank level"
                       className={cn(fieldCls, "pl-10 bg-white border-amber-200", errors.tankMeterReadingBefore && "border-red-400")}
@@ -890,7 +959,7 @@ const FuelIssueFormPage: React.FC = () => {
                 </label>
                 <div className="relative">
                   <Fuel className={cn("absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4", fuelSource === 'yard' ? "text-amber-600" : "text-blue-500")} />
-                  <input type="number" step="0.1"
+                  <input type="number" step="0.001"
                     {...register('quantityIssuedL', { valueAsNumber: true })}
                     placeholder="Litres"
                     className={cn(

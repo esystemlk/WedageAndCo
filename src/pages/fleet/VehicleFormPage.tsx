@@ -52,7 +52,7 @@ const vehicleSchema = z.object({
   status: z.enum(['active', 'maintenance', 'unavailable']),
   statusChangeReason: z.string().optional(),
   statusConfirmedBy: z.string().optional(),
-  ownership: z.enum(['owned', 'rented']),
+  ownership: z.enum(['owned', 'rented', 'staff']),
   assignedStaffId: z.string().optional(),
   weightCapacity: z.number().min(0).optional().or(z.literal(null)).transform(v => v === null ? undefined : v).or(z.nan().transform(() => undefined)),
 
@@ -300,8 +300,8 @@ const VehicleFormPage: React.FC = () => {
     try {
       setLoading(true);
 
-      // Strip ownerDetails entirely when vehicle is company-owned — avoids saving empty owner data
-      if (data.ownership === 'owned') {
+      // Strip ownerDetails entirely unless rented — avoids saving empty owner data
+      if (data.ownership !== 'rented') {
         delete (data as any).ownerDetails;
       }
 
@@ -908,7 +908,7 @@ const VehicleFormPage: React.FC = () => {
                 <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Financial Ownership</span>
               </div>
               <div className="flex gap-2">
-                {(['owned', 'rented'] as const).map((o) => (
+                {(['owned', 'rented', 'staff'] as const).map((o) => (
                   <button
                     key={o}
                     type="button"

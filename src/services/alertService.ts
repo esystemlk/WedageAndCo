@@ -7,10 +7,11 @@
 import { getVehicles } from './fleetService';
 import { getInventoryItems } from './inventoryService';
 import { getBookings } from './bookingService';
+import { getCalendarEvents } from './calendarService';
 import { getSystemConfig, DEFAULT_SYSTEM_CONFIG } from './systemConfigService';
 
 export type AlertSeverity = 'expired' | 'critical' | 'warning' | 'info';
-export type AlertCategory = 'document' | 'maintenance' | 'stock' | 'booking';
+export type AlertCategory = 'document' | 'maintenance' | 'stock' | 'booking' | 'calendar';
 
 export interface SystemAlert {
   id: string;
@@ -177,6 +178,29 @@ export const getSystemAlerts = async (): Promise<SystemAlert[]> => {
     }
   } catch (e) {
     console.warn('alertService: booking check failed', e);
+  }
+
+  // ── 4. Upcoming calendar events ──────────────────────────────────────────
+  try {
+    const events = await getCalendarEvents() || [];
+    for (const ev of events.filter(e => !e.completed)) {
+      const eventDate: Date = ev.date instanceof Date ? ev.date : new Date(ev.date);
+      const days = daysDiff(eventDate.toISOString().slice(0, 10));
+      if (days > scanWindow || days < 0) continue;
+      const sev = sevForDays(days);
+      alerts.push({
+        id:          `calendar-${ev.id}`,
+        category:    'calendar',
+        severity:    sev,
+        title:       `${ev.title} — ${sev === 'expired' ? 'Overdue' : 'Upcoming Event'}`,
+        message:     `${ev.title}${ev.startTime ? ` at ${ev.startTime}` : ''}. ${docLabel(days)}.`,
+        daysUntil:   days,
+        actionUrl:   `/calendar`,
+        actionLabel: 'View Calendar',
+      });
+    }
+  } catch (e) {
+    console.warn('alertService: calendar check failed', e);
   }
 
   // Sort: expired first, then critical, warning, info — then by daysUntil asc

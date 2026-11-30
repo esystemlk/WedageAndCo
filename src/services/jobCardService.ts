@@ -42,6 +42,7 @@ export interface JobCard {
   problemDescription: Array<{ text: string }>;
   itemsFromStock: JobCardStockItem[];
   itemsFromOutside: JobCardOutsideItem[];
+  laborCharges?: JobCardOutsideItem[];
   solutionDescription: Array<{ text: string }>;
   notes?: string;
   completeDate?: string;

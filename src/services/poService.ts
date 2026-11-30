@@ -9,7 +9,8 @@ import {
   orderBy,
   Timestamp,
   where,
-  doc
+  doc,
+  runTransaction
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
@@ -73,9 +74,22 @@ export const getPurchaseOrder = async (id: string) => {
   }
 };
 
+/** Atomically reserves the next sequential PO number for the current year, e.g. PO-2026-0001. */
+const getNextPONumber = async (): Promise<string> => {
+  const year = new Date().getFullYear();
+  const counterRef = doc(db, 'counters', `purchase_orders_${year}`);
+  const next = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(counterRef);
+    const n = (snap.exists() ? snap.data().value : 0) + 1;
+    tx.set(counterRef, { value: n }, { merge: true });
+    return n;
+  });
+  return `PO-${year}-${String(next).padStart(4, '0')}`;
+};
+
 export const createPurchaseOrder = async (data: Omit<PurchaseOrder, 'id'>) => {
   try {
-    const poNumber = `PO-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+    const poNumber = await getNextPONumber();
     const docRef = await addDoc(collection(db, COLLECTION), {
       ...stripUndefined(data),
       poNumber,

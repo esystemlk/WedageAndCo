@@ -106,7 +106,7 @@ const SL_HOLIDAYS: { date: string; title: string }[] = [
   { date: '2026-10-05', title: 'Vap Full Moon Poya Day' },
   { date: '2026-11-04', title: 'Il Full Moon Poya Day' },
   { date: '2026-11-08', title: 'Deepavali' },
-  { date: '2026-12-03', title: 'Unduvap Full Moon Poya Day' },
+  { date: '2026-12-23', title: 'Unduvap Full Moon Poya Day' },
   { date: '2026-12-25', title: 'Christmas Day' },
 
   // ── 2027 ──────────────────────────────────────────────────────────────────

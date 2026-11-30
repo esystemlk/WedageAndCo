@@ -47,6 +47,8 @@ export interface GRN {
   voucherNo?: string;
   invoiceNo?: string;
   remarks?: string;
+  managerApproved?: boolean;
+  managerApprovedBy?: string;
   createdAt?: any;
   updatedAt?: any;
 }

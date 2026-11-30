@@ -233,18 +233,22 @@ const VehicleDetailPage: React.FC = () => {
                <section className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-xl overflow-hidden relative">
                   <div className={cn(
                      "absolute top-0 right-0 px-4 py-1.5 rounded-bl-2xl text-[9px] font-black uppercase tracking-[0.2em]",
-                     vehicle.ownership === 'owned' ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"
+                     vehicle.ownership === 'owned' ? "bg-emerald-600 text-white" :
+                     vehicle.ownership === 'staff' ? "bg-violet-500 text-white" :
+                     "bg-amber-500 text-white"
                   )}>
                      {vehicle.ownership} asset
                   </div>
 
                   <h3 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-6">Ownership Records</h3>
 
-                  {vehicle.ownership === 'owned' ? (
+                  {vehicle.ownership !== 'rented' ? (
                      <div className="space-y-4">
                         <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center gap-3">
                            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                           <p className="text-xs font-bold text-emerald-700">Internal Asset - Fully Managed</p>
+                           <p className="text-xs font-bold text-emerald-700">
+                             {vehicle.ownership === 'staff' ? 'Staff-Owned Vehicle' : 'Internal Asset - Fully Managed'}
+                           </p>
                         </div>
                      </div>
                   ) : (
