@@ -110,10 +110,10 @@ const SupplierListPage: React.FC = () => {
   const supplierMetrics = useMemo(() => {
     const map: Record<string, { orders: number; spend: number }> = {};
     const bump = (supplierId: string | undefined, amount: number) => {
-      if (!supplierId || !amount) return;
+      if (!supplierId) return;
       if (!map[supplierId]) map[supplierId] = { orders: 0, spend: 0 };
       map[supplierId].orders += 1;
-      map[supplierId].spend  += amount;
+      map[supplierId].spend  += amount || 0;
     };
     pos.forEach(po => bump(po.supplierId, po.grandTotal || 0));
     grns.forEach(g => bump((g as any).supplierId, grnValue(g)));

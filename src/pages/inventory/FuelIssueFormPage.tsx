@@ -119,6 +119,9 @@ const FuelIssueFormPage: React.FC = () => {
   // Auto-filled previous reading info
   const [prevMeterAutoFilled, setPrevMeterAutoFilled] = useState<{ reading: number; date: string } | null>(null);
   const [prevFillLiters, setPrevFillLiters] = useState<number | null>(null);
+  // Cash purchases are often paid as a lump sum with no known cost/litre rate —
+  // let the officer enter the total paid instead, and derive cost/litre from it.
+  const [totalPaidInput, setTotalPaidInput] = useState('');
   const [loadingPrevMeter, setLoadingPrevMeter] = useState(false);
 
   // Custom fuel types
@@ -574,6 +577,29 @@ const FuelIssueFormPage: React.FC = () => {
                         Total Cost: LKR {Number(totalCost).toLocaleString()}
                       </p>
                     )}
+                  </div>
+
+                  {/* Total Amount Paid — for cash purchases where the per-litre rate isn't known */}
+                  <div className="space-y-2">
+                    <label className={cn(labelCls, "text-blue-700")}>
+                      Or Total Amount Paid (LKR) <span className="text-gray-400 normal-case">— for cash purchases</span>
+                    </label>
+                    <div className="relative">
+                      <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-400" />
+                      <input
+                        type="number" step="0.01"
+                        value={totalPaidInput}
+                        onChange={e => {
+                          setTotalPaidInput(e.target.value);
+                          const paid = parseFloat(e.target.value);
+                          if (!isNaN(paid) && issued > 0) {
+                            setValue('fuelCostPerL', paid / issued);
+                          }
+                        }}
+                        placeholder="e.g. 5000.00"
+                        className="w-full pl-10 pr-4 py-3 bg-white border border-blue-200 rounded-xl focus:ring-1 focus:ring-blue-500/50 outline-none font-bold text-gray-900 text-sm placeholder:text-gray-400"
+                      />
+                    </div>
                   </div>
 
                   {/* Bill Photo Upload */}
