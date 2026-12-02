@@ -26,6 +26,7 @@ export interface JobCardOutsideItem {
   unitCost?: number;
   discountPercent?: number;  // % off the line
   vatPercent?: number;       // VAT rate applied to the line
+  supplierId?: string;       // vendor/supplier this line was purchased from, if any
 }
 
 export interface JobCard {

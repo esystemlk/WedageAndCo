@@ -34,6 +34,7 @@ export interface GRN {
   id?: string;
   grnNo: string;
   date: string;
+  supplierId?: string;
   supplierName: string;
   supplierInvoiceNo?: string;
   purchaseOrderRef?: string; // Po number or ID

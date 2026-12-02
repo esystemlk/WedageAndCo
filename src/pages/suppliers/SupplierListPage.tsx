@@ -17,6 +17,9 @@ import { PermissionGate } from '../../components/auth/RouteGuards';
 import { deleteSupplier, Supplier } from '../../services/supplierService';
 import { useSuppliers } from '../../hooks/useSuppliers';
 import { getPurchaseOrders, PurchaseOrder } from '../../services/poService';
+import { getGRNs, GRN } from '../../services/grnService';
+import { getFuelTransactions, FuelTransaction } from '../../services/fuelStockService';
+import { getJobCards, JobCard } from '../../services/jobCardService';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -69,6 +72,9 @@ const SupplierListPage: React.FC = () => {
   const toast = useToast();
   const { suppliers, loading, refresh } = useSuppliers();
   const [pos, setPos] = useState<PurchaseOrder[]>([]);
+  const [grns, setGrns] = useState<GRN[]>([]);
+  const [fuelTx, setFuelTx] = useState<FuelTransaction[]>([]);
+  const [jobCards, setJobCards] = useState<JobCard[]>([]);
   const [posLoading, setPosLoading] = useState(true);
 
   // Filters
@@ -77,23 +83,50 @@ const SupplierListPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('All');
 
   useEffect(() => {
-    getPurchaseOrders().then(data => {
-      setPos(data || []);
-      setPosLoading(false);
-    });
+    Promise.all([getPurchaseOrders(), getGRNs(), getFuelTransactions(), getJobCards()]).then(
+      ([poData, grnData, fuelData, jcData]) => {
+        setPos(poData || []);
+        setGrns(grnData || []);
+        setFuelTx(fuelData || []);
+        setJobCards(jcData || []);
+        setPosLoading(false);
+      }
+    );
   }, []);
 
-  // ── Per-supplier PO metrics ──────────────────────────────────────────────
+  function grnValue(g: GRN): number {
+    return (g.items || []).reduce((s, it) =>
+      s + (it.totalValue || (it.quantityReceived || 0) * (it.unitPrice || 0)), 0);
+  }
+
+  function lineNet(item: { unitCost?: number; quantity?: number; discountPercent?: number; vatPercent?: number }): number {
+    const gross = (item.unitCost || 0) * (item.quantity || 0);
+    const afterDiscount = gross * (1 - (item.discountPercent || 0) / 100);
+    return afterDiscount * (1 + (item.vatPercent || 0) / 100);
+  }
+
+  // ── Per-supplier spend metrics — Purchase Orders, GRNs, Outside Fuel
+  //    Purchases, and Job Card parts/labor, wherever a supplier is linked ──
   const supplierMetrics = useMemo(() => {
     const map: Record<string, { orders: number; spend: number }> = {};
-    pos.forEach(po => {
-      if (!po.supplierId) return;
-      if (!map[po.supplierId]) map[po.supplierId] = { orders: 0, spend: 0 };
-      map[po.supplierId].orders += 1;
-      map[po.supplierId].spend  += po.grandTotal || 0;
+    const bump = (supplierId: string | undefined, amount: number) => {
+      if (!supplierId || !amount) return;
+      if (!map[supplierId]) map[supplierId] = { orders: 0, spend: 0 };
+      map[supplierId].orders += 1;
+      map[supplierId].spend  += amount;
+    };
+    pos.forEach(po => bump(po.supplierId, po.grandTotal || 0));
+    grns.forEach(g => bump((g as any).supplierId, grnValue(g)));
+    fuelTx.forEach(t => {
+      if (t.fuelSource === 'outside') bump(t.supplierId, (t.fuelCostPerL || 0) * (t.quantityIssuedL || 0));
+    });
+    jobCards.forEach(jc => {
+      [...(jc.itemsFromOutside || []), ...(jc.laborCharges || [])].forEach(item => {
+        bump(item.supplierId, lineNet(item));
+      });
     });
     return map;
-  }, [pos]);
+  }, [pos, grns, fuelTx, jobCards]);
 
   // ── Monthly spend (last 12 months from POs) ──────────────────────────────
   const monthlySpend = useMemo(() => {

@@ -35,6 +35,9 @@ export interface FuelTransaction {
   time: string;
   issueTarget?: 'vehicle' | 'garage';
   fuelSource?: 'yard' | 'outside';
+  supplierId?: string;
+  supplierName?: string;
+  fuelCostPerL?: number;
   vehicleNo: string;
   driverName: string;
   location: string;

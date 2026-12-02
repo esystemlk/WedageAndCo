@@ -17,6 +17,7 @@ import {
 import { getInventoryItems, InventoryItem } from '../../services/inventoryService';
 import { useFleet } from '../../hooks/useFleet';
 import { useStaff } from '../../hooks/useStaff';
+import { useSuppliers } from '../../hooks/useSuppliers';
 import { useAuth } from '../../contexts/AuthContext';
 import PageHeader from '../../components/shared/PageHeader';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
@@ -37,6 +38,7 @@ const outsideItemSchema = z.object({
   unitCost: z.number().min(0).optional(),
   discountPercent: z.number().min(0).max(100).optional(),
   vatPercent: z.number().min(0).optional(),
+  supplierId: z.string().optional(),
 });
 
 const laborChargeSchema = z.object({
@@ -44,6 +46,7 @@ const laborChargeSchema = z.object({
   quantity: z.number().min(0).optional(),
   unit: z.string().optional(),
   unitCost: z.number().min(0).optional(),
+  supplierId: z.string().optional(),
   discountPercent: z.number().min(0).max(100).optional(),
   vatPercent: z.number().min(0).optional(),
 });
@@ -105,6 +108,7 @@ const JobCardFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { vehicles, refresh: refreshVehicles } = useFleet();
   const { staff } = useStaff();
+  const { suppliers, refresh: refreshSuppliers } = useSuppliers();
   const [stock, setStock] = useState<InventoryItem[]>([]);
   const [quickAdd, setQuickAdd] = useState<{ type: QuickAddType; onCreated: (id: string, label: string) => void } | null>(null);
   const { user } = useAuth();
@@ -522,7 +526,8 @@ const JobCardFormPage: React.FC = () => {
                 {outsideItems.fields.map((field, idx) => {
                   const row = watch(`itemsFromOutside.${idx}`);
                   return (
-                  <div key={field.id} className="grid grid-cols-12 gap-2 items-center">
+                  <div key={field.id} className="space-y-1.5">
+                  <div className="grid grid-cols-12 gap-2 items-center">
                     <input
                       {...register(`itemsFromOutside.${idx}.description`)}
                       placeholder="Item description"
@@ -569,6 +574,22 @@ const JobCardFormPage: React.FC = () => {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <Controller
+                    control={control}
+                    name={`itemsFromOutside.${idx}.supplierId`}
+                    render={({ field: supplierField }) => (
+                      <SearchableSelect
+                        options={suppliers.map(s => ({ value: s.id!, label: s.name }))}
+                        value={supplierField.value || ''}
+                        onChange={supplierField.onChange}
+                        placeholder="Vendor / supplier (optional) — for spend tracking"
+                        icon={<ShoppingBag className="w-4 h-4 text-amber-500" />}
+                        onAddNew={() => setQuickAdd({ type: 'supplier', onCreated: (id) => { supplierField.onChange(id); refreshSuppliers(); } })}
+                        addNewLabel="Add New Supplier"
+                      />
+                    )}
+                  />
+                  </div>
                   );
                 })}
               </div>
@@ -614,7 +635,8 @@ const JobCardFormPage: React.FC = () => {
                 {laborCharges.fields.map((field, idx) => {
                   const row = watch(`laborCharges.${idx}`);
                   return (
-                  <div key={field.id} className="grid grid-cols-12 gap-2 items-center">
+                  <div key={field.id} className="space-y-1.5">
+                  <div className="grid grid-cols-12 gap-2 items-center">
                     <input
                       {...register(`laborCharges.${idx}.description`)}
                       placeholder="e.g. Engine overhaul labor"
@@ -660,6 +682,22 @@ const JobCardFormPage: React.FC = () => {
                       className="col-span-1 p-1.5 text-gray-300 hover:text-red-400 transition-colors rounded-lg hover:bg-red-50 flex items-center justify-center">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                  <Controller
+                    control={control}
+                    name={`laborCharges.${idx}.supplierId`}
+                    render={({ field: supplierField }) => (
+                      <SearchableSelect
+                        options={suppliers.map(s => ({ value: s.id!, label: s.name }))}
+                        value={supplierField.value || ''}
+                        onChange={supplierField.onChange}
+                        placeholder="Vendor / garage (optional) — for spend tracking"
+                        icon={<Wrench className="w-4 h-4 text-rose-500" />}
+                        onAddNew={() => setQuickAdd({ type: 'supplier', onCreated: (id) => { supplierField.onChange(id); refreshSuppliers(); } })}
+                        addNewLabel="Add New Supplier"
+                      />
+                    )}
+                  />
                   </div>
                   );
                 })}
