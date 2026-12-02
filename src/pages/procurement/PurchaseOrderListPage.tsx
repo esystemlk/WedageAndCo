@@ -167,7 +167,10 @@ const PurchaseOrderListPage: React.FC = () => {
   }, [orders]);
 
   // ── Recent POs ──────────────────────────────────────────────────────────────
-  const recentPOs = useMemo(() => orders.slice(0, 5), [orders]);
+  const recentPOs = useMemo(
+    () => [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 5),
+    [orders]
+  );
 
   // ── Alerts ──────────────────────────────────────────────────────────────────
   const alerts = useMemo(() => {
@@ -187,13 +190,17 @@ const PurchaseOrderListPage: React.FC = () => {
   }, [orders]);
 
   // ── Filtered table ──────────────────────────────────────────────────────────
-  const filteredOrders = orders.filter(o => {
-    const s = searchTerm.toLowerCase();
-    const searchMatch = !s || o.poNumber.toLowerCase().includes(s) || o.supplierName.toLowerCase().includes(s);
-    const statusMatch = statusFilter === 'All' || o.status === statusFilter;
-    const supplierMatch = supplierFilter === 'All' || o.supplierName === supplierFilter;
-    return searchMatch && statusMatch && supplierMatch;
-  });
+  // Sort by creation order (true sequence POs were issued in) rather than by
+  // delivery date, so the table reads in the same order as the PO numbering.
+  const filteredOrders = orders
+    .filter(o => {
+      const s = searchTerm.toLowerCase();
+      const searchMatch = !s || o.poNumber.toLowerCase().includes(s) || o.supplierName.toLowerCase().includes(s);
+      const statusMatch = statusFilter === 'All' || o.status === statusFilter;
+      const supplierMatch = supplierFilter === 'All' || o.supplierName === supplierFilter;
+      return searchMatch && statusMatch && supplierMatch;
+    })
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
   const supplierNames = useMemo(
     () => Array.from(new Set(orders.map(o => o.supplierName))).sort(),
