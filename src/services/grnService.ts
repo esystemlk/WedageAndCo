@@ -7,9 +7,10 @@ import {
   getDocs, 
   query, 
   orderBy, 
-  Timestamp, 
+  Timestamp,
   where,
-  doc
+  doc,
+  runTransaction
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
@@ -89,9 +90,22 @@ const receiveItemsIntoStock = async (items: GRNItem[], updatedBy: string, date: 
   }
 };
 
+/** Atomically reserves the next sequential GRN number for the current year, e.g. GRN-2026-0001. */
+const getNextGRNNumber = async (): Promise<string> => {
+  const year = new Date().getFullYear();
+  const counterRef = doc(db, 'counters', `grns_${year}`);
+  const next = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(counterRef);
+    const n = (snap.exists() ? snap.data().value : 0) + 1;
+    tx.set(counterRef, { value: n }, { merge: true });
+    return n;
+  });
+  return `GRN-${year}-${String(next).padStart(4, '0')}`;
+};
+
 export const createGRN = async (data: Omit<GRN, 'id'>) => {
   try {
-    const grnNo = `GRN-${new Date().getFullYear()}-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+    const grnNo = await getNextGRNNumber();
     const docRef = await addDoc(collection(db, COLLECTION), {
       ...stripUndefined(data),
       grnNo,

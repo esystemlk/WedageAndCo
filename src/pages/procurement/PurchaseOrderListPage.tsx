@@ -60,6 +60,8 @@ const PurchaseOrderListPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [supplierFilter, setSupplierFilter] = useState('All');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   useEffect(() => { loadOrders(); }, []);
 
@@ -198,7 +200,8 @@ const PurchaseOrderListPage: React.FC = () => {
       const searchMatch = !s || o.poNumber.toLowerCase().includes(s) || o.supplierName.toLowerCase().includes(s);
       const statusMatch = statusFilter === 'All' || o.status === statusFilter;
       const supplierMatch = supplierFilter === 'All' || o.supplierName === supplierFilter;
-      return searchMatch && statusMatch && supplierMatch;
+      const dateMatch = (!fromDate || o.date >= fromDate) && (!toDate || o.date <= toDate);
+      return searchMatch && statusMatch && supplierMatch && dateMatch;
     })
     .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
@@ -470,6 +473,23 @@ const PurchaseOrderListPage: React.FC = () => {
                 {supplierNames.map(n => <option key={n} value={n}>{n}</option>)}
               </select>
               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}
+                className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[11px] font-bold text-gray-600 outline-none focus:ring-1 focus:ring-indigo-500/50 [color-scheme:light]"
+              />
+              <span className="text-[10px] font-black text-gray-300 uppercase">to</span>
+              <input
+                type="date" value={toDate} onChange={e => setToDate(e.target.value)}
+                className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[11px] font-bold text-gray-600 outline-none focus:ring-1 focus:ring-indigo-500/50 [color-scheme:light]"
+              />
+              {(fromDate || toDate) && (
+                <button
+                  onClick={() => { setFromDate(''); setToDate(''); }}
+                  className="text-[10px] font-black text-gray-400 hover:text-gray-700 uppercase tracking-widest px-2"
+                >Clear</button>
+              )}
             </div>
             <button className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 text-gray-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-gray-50 transition-colors">
               <Download className="w-3.5 h-3.5" /> Export
